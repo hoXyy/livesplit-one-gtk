@@ -1,19 +1,31 @@
-# Non-flake entry point.
+# Non-flake entry point. Builds with your nixpkgs (from NIX_PATH by default) and a
+# Rust toolchain from fenix, pinned in flake.lock, so the Rust version doesn't
+# depend on which channel you're on:
 #
-# By default this builds against the nixpkgs revision pinned in flake.lock, so it
-# works no matter which channel you're on. Pass `pkgs` to use your own nixpkgs
-# instead (it needs a Rust toolchain new enough for the dependencies):
-#
+#   nix-build
 #   import ./. { inherit pkgs; }
-{
-  pkgs ?
+let
+  fetchLocked =
+    name:
     let
-      lock = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked;
+      locked = (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.${name}.locked;
     in
-    import (fetchTarball {
-      url = "https://github.com/NixOS/nixpkgs/archive/${lock.rev}.tar.gz";
-      sha256 = lock.narHash;
-    }) { },
+    fetchTarball {
+      url = "https://github.com/${locked.owner}/${locked.repo}/archive/${locked.rev}.tar.gz";
+      sha256 = locked.narHash;
+    };
+in
+{
+  pkgs ? import <nixpkgs> { },
+  fenix ? import (fetchLocked "fenix") { inherit pkgs; },
 }:
 
-pkgs.callPackage ./nix/package.nix { }
+let
+  toolchain = fenix.stable.minimalToolchain;
+in
+pkgs.callPackage ./nix/package.nix {
+  rustPlatform = pkgs.makeRustPlatform {
+    cargo = toolchain;
+    rustc = toolchain;
+  };
+}

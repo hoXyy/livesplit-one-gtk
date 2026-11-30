@@ -25,7 +25,7 @@ Or add it to your NixOS (or Home Manager) configuration:
 { pkgs, ... }:
 let
   livesplit-one-gtk = import (builtins.fetchTarball
-    "https://github.com/hoXyy/livesplit-one-gtk/archive/main.tar.gz") { };
+    "https://github.com/hoXyy/livesplit-one-gtk/archive/main.tar.gz") { inherit pkgs; };
 in
 {
   environment.systemPackages = [ livesplit-one-gtk ];
@@ -33,10 +33,9 @@ in
 }
 ```
 
-This builds against the nixpkgs revision pinned in this repository's `flake.lock`,
-so it works whatever channel you're on. To build against your own nixpkgs instead,
-use `import (...) { inherit pkgs; }`. That needs a channel whose Rust is new enough for
-the dependencies (currently nixos-unstable).
+This builds with your own nixpkgs, stable channels included. The Rust toolchain
+comes from [fenix](https://github.com/nix-community/fenix), pinned in this
+repository's `flake.lock`, so your channel's Rust version doesn't matter.
 
 From a clone of this repository, `nix-build` builds it into `./result`.
 
@@ -58,7 +57,11 @@ Or add it to your system flake:
 
 ```nix
 {
-  inputs.livesplit-one-gtk.url = "github:hoXyy/livesplit-one-gtk";
+  inputs.livesplit-one-gtk = {
+    url = "github:hoXyy/livesplit-one-gtk";
+    # Optional: build with your nixpkgs instead of the one this flake pins.
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs = { nixpkgs, livesplit-one-gtk, ... }: {
     nixosConfigurations.<hostname> = nixpkgs.lib.nixosSystem {
