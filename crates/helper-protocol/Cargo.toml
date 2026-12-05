@@ -1,0 +1,8 @@
+[package]
+name = "helper-protocol"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Messages between LiveSplit One and its autosplitter memory helper"
+
+[dependencies]

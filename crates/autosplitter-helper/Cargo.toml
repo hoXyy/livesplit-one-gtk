@@ -1,0 +1,15 @@
+[package]
+name = "autosplitter-helper"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Reads game memory for LiveSplit One's autosplitters, so only this small program needs CAP_SYS_PTRACE"
+
+[[bin]]
+name = "livesplit-autosplitter"
+path = "src/main.rs"
+
+# Keep this list short: everything here runs with CAP_SYS_PTRACE.
+[dependencies]
+helper-protocol = { path = "../helper-protocol" }
+nix = { version = "0.31.3", features = ["uio", "user", "process"] }

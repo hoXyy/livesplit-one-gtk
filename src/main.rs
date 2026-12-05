@@ -16,6 +16,8 @@ mod speedrun_com;
 
 #[cfg(feature = "auto-splitting")]
 mod autosplitter_registry;
+#[cfg(feature = "auto-splitting")]
+mod memory_helper;
 
 fn main() {
     gio::resources_register_include!("livesplit-one.gresource")
