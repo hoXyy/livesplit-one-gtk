@@ -8,6 +8,7 @@ static GLOBAL: MiMalloc = MiMalloc;
 mod app;
 mod cli;
 mod config;
+mod note_images;
 mod notes;
 mod platform;
 mod setting_rows;

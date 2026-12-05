@@ -244,12 +244,13 @@ pub struct AppModel {
 struct NotesViewerUi {
     state: crate::notes::NotesViewer,
     title: gtk::Label,
-    buffer: gtk::TextBuffer,
+    view: gtk::TextView,
 }
 
 mod completion_entry;
 mod file_dialogs;
 mod layout_editor_ui;
+mod note_images_ui;
 mod notes_ui;
 mod pending_changes_ui;
 mod run_editor_ui;
@@ -833,12 +834,8 @@ impl AppModel {
             return;
         };
         let state = crate::notes::NotesViewer::load(names, path);
-        let (window, title, buffer) = build_notes_viewer(&self.window, &state, sender);
-        self.notes_viewer = Some(NotesViewerUi {
-            state,
-            title,
-            buffer,
-        });
+        let (window, title, view) = build_notes_viewer(&self.window, &state, sender);
+        self.notes_viewer = Some(NotesViewerUi { state, title, view });
         self.open_editors
             .0
             .insert(EditorKind::NotesViewer, window.clone());
@@ -857,7 +854,11 @@ impl AppModel {
             .unwrap_or(0);
         if viewer.state.follow_split(index) {
             viewer.title.set_label(&viewer.state.title());
-            set_markdown_buffer(&viewer.buffer, viewer.state.note());
+            set_markdown_buffer(
+                &viewer.view,
+                viewer.state.note(),
+                viewer.state.path.parent(),
+            );
         }
     }
 

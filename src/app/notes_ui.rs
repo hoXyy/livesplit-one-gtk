@@ -1,3 +1,6 @@
+use std::path::Path;
+
+use super::note_images_ui::{fit_images_to_width, insert_image};
 use super::*;
 
 pub(super) fn build_notes_editor(
@@ -41,9 +44,8 @@ pub(super) fn build_notes_editor(
         .child(&editor)
         .build();
 
-    let preview_buffer = gtk::TextBuffer::new(None);
-    set_markdown_buffer(&preview_buffer, &document.borrow().note);
-    let preview = gtk::TextView::with_buffer(&preview_buffer);
+    let notes_dir = document.borrow().path.parent().map(Path::to_path_buf);
+    let preview = gtk::TextView::new();
     preview.set_editable(false);
     preview.set_cursor_visible(false);
     preview.set_wrap_mode(gtk::WrapMode::WordChar);
@@ -56,6 +58,8 @@ pub(super) fn build_notes_editor(
         .hexpand(true)
         .child(&preview)
         .build();
+    fit_images_to_width(&preview);
+    set_markdown_buffer(&preview, &document.borrow().note, notes_dir.as_deref());
 
     let modes = adw::ViewStack::new();
     modes.set_vexpand(true);
@@ -137,11 +141,11 @@ pub(super) fn build_notes_editor(
     content.append(&split_view);
 
     let changed_document = document.clone();
-    let changed_preview = preview_buffer.clone();
+    let changed_preview = preview.clone();
     note_buffer.connect_changed(move |buffer| {
         let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
         changed_document.borrow_mut().update_note(text.to_string());
-        set_markdown_buffer(&changed_preview, text.as_str());
+        set_markdown_buffer(&changed_preview, text.as_str(), notes_dir.as_deref());
     });
     let selected_document = document.clone();
     let selected_buffer = note_buffer.clone();
@@ -231,7 +235,7 @@ pub(super) fn build_notes_viewer(
     parent: &gtk::ApplicationWindow,
     state: &crate::notes::NotesViewer,
     sender: &ComponentSender<AppModel>,
-) -> (adw::ApplicationWindow, gtk::Label, gtk::TextBuffer) {
+) -> (adw::ApplicationWindow, gtk::Label, gtk::TextView) {
     let window = adw::ApplicationWindow::builder()
         .title("Split Notes")
         .transient_for(parent)
@@ -251,9 +255,7 @@ pub(super) fn build_notes_viewer(
         .css_classes(["title-2"])
         .build();
     content.append(&title);
-    let buffer = gtk::TextBuffer::new(None);
-    set_markdown_buffer(&buffer, state.note());
-    let note = gtk::TextView::with_buffer(&buffer);
+    let note = gtk::TextView::new();
     note.set_editable(false);
     note.set_cursor_visible(false);
     note.set_wrap_mode(gtk::WrapMode::WordChar);
@@ -267,6 +269,8 @@ pub(super) fn build_notes_viewer(
             .child(&note)
             .build(),
     );
+    fit_images_to_width(&note);
+    set_markdown_buffer(&note, state.note(), state.path.parent());
     toolbar.set_content(Some(&content));
     window.set_content(Some(&toolbar));
     let close_sender = sender.clone();
@@ -274,11 +278,13 @@ pub(super) fn build_notes_viewer(
         close_sender.input(AppMsg::EditorFinished(EditorKind::NotesViewer));
         glib::Propagation::Proceed
     });
-    (window, title, buffer)
+    (window, title, note)
 }
 
-pub(super) fn set_markdown_buffer(buffer: &gtk::TextBuffer, markdown: &str) {
+pub(super) fn set_markdown_buffer(view: &gtk::TextView, markdown: &str, base_dir: Option<&Path>) {
     use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+
+    let buffer = &view.buffer();
 
     for (name, properties) in [
         (
@@ -323,6 +329,8 @@ pub(super) fn set_markdown_buffer(buffer: &gtk::TextBuffer, markdown: &str) {
     let mut iter = buffer.end_iter();
     let mut active = Vec::<&'static str>::new();
     let mut lists = Vec::<Option<u64>>::new();
+    // Destination and alt text of the image being parsed.
+    let mut image: Option<(String, String)> = None;
     let insert =
         |buffer: &gtk::TextBuffer, iter: &mut gtk::TextIter, text: &str, active: &[&str]| {
             buffer.insert_with_tags_by_name(iter, text, active);
@@ -335,6 +343,19 @@ pub(super) fn set_markdown_buffer(buffer: &gtk::TextBuffer, markdown: &str) {
     let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     for event in Parser::new_ext(markdown, options) {
         match event {
+            Event::Start(Tag::Image { dest_url, .. }) => {
+                image = Some((dest_url.into_string(), String::new()));
+            }
+            Event::End(TagEnd::Image) => {
+                if let Some((dest, alt)) = image.take() {
+                    insert_image(view, &mut iter, &dest, &alt, base_dir);
+                }
+            }
+            Event::Text(text) | Event::Code(text) if image.is_some() => {
+                if let Some((_, alt)) = image.as_mut() {
+                    alt.push_str(&text);
+                }
+            }
             Event::Start(Tag::Strong) => active.push("strong"),
             Event::End(TagEnd::Strong) => remove(&mut active, "strong"),
             Event::Start(Tag::Emphasis) => active.push("emphasis"),
