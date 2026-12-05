@@ -304,7 +304,9 @@ impl SimpleComponent for AppModel {
         let layout = config.parse_layout_or_default(&timer);
         let timer = timer.into_shared();
         #[cfg(feature = "auto-splitting")]
-        let auto_splitter = Rc::new(livesplit_core::auto_splitting::Runtime::new());
+        let auto_splitter = Rc::new(livesplit_core::auto_splitting::Runtime::with_memory_reader(
+            std::sync::Arc::new(crate::memory_helper::HelperMemoryReader::new()),
+        ));
         #[cfg(feature = "auto-splitting")]
         crate::config::or_show_error(config.load_auto_splitter(&auto_splitter, &timer));
         let (window_width, window_height) = config.window_size();

@@ -82,25 +82,26 @@ An overlay is also available as `livesplit-one-gtk.overlays.default`.
 ### Letting autosplitters read game memory on NixOS
 
 The `setcap` command [below](#note-about-autosplitters) doesn't work on files in the
-Nix store. Instead, add a security wrapper that gives LiveSplit `CAP_SYS_PTRACE`:
+Nix store. Instead, add a security wrapper that gives the autosplitter helper
+`CAP_SYS_PTRACE`:
 
 ```nix
-security.wrappers.livesplit-one-gtk = {
-  source = lib.getExe livesplit-one-gtk; # the package from one of the snippets above
+security.wrappers.livesplit-autosplitter = {
+  # `livesplit-one-gtk` is the package from one of the snippets above.
+  source = "${livesplit-one-gtk}/lib/livesplit-one-gtk/livesplit-autosplitter";
   owner = "root";
   group = "root";
   capabilities = "cap_sys_ptrace+p";
 };
 ```
 
-The wrapper is installed as `/run/wrappers/bin/livesplit-one-gtk`, which comes first
-on `PATH`, so the desktop entry and the `livesplit-one-gtk` command both go through
-it. Only LiveSplit (and anything it starts) gets the capability. Autosplitters then
-work with any `kernel.yama.ptrace_scope` setting except 3, which blocks memory
-access for everyone.
+The wrapper is installed as `/run/wrappers/bin/livesplit-autosplitter`, where
+LiveSplit looks for it first. LiveSplit itself runs without the capability, so file
+dialogs and other desktop portals keep working. Autosplitters then work with any
+`kernel.yama.ptrace_scope` setting except 3, which blocks memory access for everyone.
 
-> **Security note:** With the wrapper, autosplitters can read the memory of every
-> process running as your account, not just the game.
+If you set up a wrapper for `livesplit-one-gtk` itself before, remove it: it breaks
+desktop portals and is no longer needed.
 
 ## Build requirements
 
@@ -176,11 +177,33 @@ Configuration is stored here:
 
 # Note about autosplitters
 
-Autosplitters may require `CAP_SYS_PTRACE` to be able to read other processes's memory:
+Autosplitters need to read the game's memory. Unless `kernel.yama.ptrace_scope` is
+0, that takes `CAP_SYS_PTRACE`.
+
+LiveSplit doesn't get the capability itself, because that would break file dialogs
+and other desktop portals. Instead, a small helper program, `livesplit-autosplitter`,
+reads memory on its behalf, and only the helper gets the capability. The helper only
+reads processes that belong to the user running it.
+
+The AUR package sets the capability when it installs the helper. If you install by
+hand, give it to the helper:
 
 ```bash
-sudo setcap CAP_SYS_PTRACE=+eip /usr/bin/livesplit-one-gtk
+sudo setcap cap_sys_ptrace+ep /usr/lib/livesplit-one-gtk/livesplit-autosplitter
 ```
+
+If you used `setcap` on `/usr/bin/livesplit-one-gtk` before, remove that, since it
+breaks desktop portals:
+
+```bash
+sudo setcap -r /usr/bin/livesplit-one-gtk
+```
+
+LiveSplit looks for the helper in `/run/wrappers/bin` (NixOS), next to its own
+binary, and in `../lib/livesplit-one-gtk/` relative to it. The
+`LIVESPLIT_AUTOSPLITTER_HELPER` environment variable overrides this; set it to an
+empty value to not use a helper. Without a helper, LiveSplit reads memory itself,
+which works as far as `kernel.yama.ptrace_scope` allows.
 
 This doesn't work with the AppImage, because capabilities can't be set on a binary
 inside it. The AppImage has to rely on what the system's `kernel.yama.ptrace_scope`

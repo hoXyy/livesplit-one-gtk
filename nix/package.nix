@@ -27,6 +27,7 @@ rustPlatform.buildRustPackage {
       ../Cargo.lock
       ../build.rs
       ../src
+      ../crates
       ../resources
       ../icons
       ../packaging/org.livesplit.LiveSplitOne.desktop
@@ -58,7 +59,17 @@ rustPlatform.buildRustPackage {
     aws-lc
   ];
 
+  # Also runs the helper's and the protocol's tests.
+  cargoTestFlags = [ "--workspace" ];
+
   postInstall = ''
+    # The autosplitter helper isn't meant to be run by hand, so keep it off PATH.
+    # This is also outside what wrapGAppsHook4 wraps: a NixOS security wrapper
+    # needs the real binary, not a shell script. LiveSplit finds it here
+    # relative to its own binary.
+    mkdir -p $out/lib/livesplit-one-gtk
+    mv $out/bin/livesplit-autosplitter $out/lib/livesplit-one-gtk/
+
     install -Dm644 packaging/org.livesplit.LiveSplitOne.desktop \
       $out/share/applications/org.livesplit.LiveSplitOne.desktop
     install -Dm644 icons/icon.svg \

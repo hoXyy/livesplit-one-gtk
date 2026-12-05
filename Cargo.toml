@@ -7,6 +7,11 @@ build = "build.rs"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[workspace]
+members = [".", "crates/autosplitter-helper", "crates/helper-protocol"]
+# A plain `cargo build` builds the helper too, so packaging needs no extra flags.
+default-members = [".", "crates/autosplitter-helper"]
+
 [[bin]]
 name = "livesplit-one-gtk"
 path = "src/main.rs"
@@ -39,13 +44,14 @@ reqwest = { version = "0.13", default-features = false, optional = true }
 pulldown-cmark = { version = "0.13.4", default-features = false }
 nix = { version = "0.31.3", features = ["user"] }
 resvg = "0.50.0"
+helper-protocol = { path = "crates/helper-protocol", optional = true }
 
 [build-dependencies]
 glib-build-tools = "0.22"
 
 [features]
 default = ["auto-splitting"]
-auto-splitting = ["livesplit-core/auto-splitting", "livesplit-core/networking", "dep:reqwest"]
+auto-splitting = ["livesplit-core/auto-splitting", "livesplit-core/networking", "dep:reqwest", "dep:helper-protocol"]
 
 [profile.max-opt]
 inherits = "release"
